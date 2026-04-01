@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>病历质控偏离报告</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 12px;
+            margin-bottom: 24px;
+        }
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 8px;
+        }
+        .header .subtitle {
+            opacity: 0.9;
+            font-size: 14px;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .stat-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .stat-card .label {
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 8px;
+        }
+        .stat-card .value {
+            font-size: 32px;
+            font-weight: 700;
+        }
+        .stat-card .value.high { color: #ef4444; }
+        .stat-card .value.medium { color: #f59e0b; }
+        .stat-card .value.low { color: #22c55e; }
+        .stat-card .value.total { color: #3b82f6; }
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .chart-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .chart-card h3 {
+            font-size: 16px;
+            margin-bottom: 16px;
+            color: #333;
+        }
+        .chart-container {
+            height: 300px;
+        }
+        .severity-legend {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-top: 12px;
+        }
+        .severity-legend span {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+        }
+        .severity-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+        .severity-dot.high { background: #ef4444; }
+        .severity-dot.medium { background: #f59e0b; }
+        .severity-dot.low { background: #22c55e; }
+        .records-section {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .records-section h3 {
+            font-size: 16px;
+            margin-bottom: 16px;
+        }
+        .record-item {
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            overflow: hidden;
+        }
+        .record-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px;
+            background: #f9fafb;
+            cursor: pointer;
+        }
+        .record-header:hover {
+            background: #f3f4f6;
+        }
+        .record-info {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        .record-id {
+            font-weight: 600;
+            color: #333;
+        }
+        .record-type {
+            background: #e0e7ff;
+            color: #4338ca;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+        }
+        .severity-badge {
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .severity-badge.high {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+        .severity-badge.medium {
+            background: #fef3c7;
+            color: #d97706;
+        }
+        .severity-badge.low {
+            background: #d1fae5;
+            color: #059669;
+        }
+        .score-display {
+            font-size: 20px;
+            font-weight: 700;
+        }
+        .record-details {
+            display: none;
+            padding: 16px;
+            border-top: 1px solid #e5e7eb;
+        }
+        .record-details.active {
+            display: block;
+        }
+        .detail-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .detail-item {
+            background: #f9fafb;
+            padding: 12px;
+            border-radius: 6px;
+        }
+        .detail-item .label {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 4px;
+        }
+        .detail-item .value {
+            font-size: 14px;
+            font-weight: 500;
+        }
+        .segment-list {
+            margin-top: 16px;
+        }
+        .segment-item {
+            background: #fef3c7;
+            border-left: 4px solid #f59e0b;
+            padding: 12px;
+            margin-bottom: 12px;
+            border-radius: 0 6px 6px 0;
+        }
+        .segment-item.high-severity {
+            background: #fee2e2;
+            border-left-color: #ef4444;
+        }
+        .segment-item h5 {
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 8px;
+        }
+        .segment-text {
+            background: white;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 8px;
+            font-size: 13px;
+        }
+        .segment-text.real {
+            border-left: 3px solid #ef4444;
+        }
+        .segment-text.template {
+            border-left: 3px solid #22c55e;
+        }
+        .explanation-box {
+            background: #f0f9ff;
+            border: 1px solid #bae6fd;
+            border-radius: 6px;
+            padding: 12px;
+            margin-top: 12px;
+        }
+        .explanation-box h5 {
+            font-size: 13px;
+            color: #0369a1;
+            margin-bottom: 8px;
+        }
+        .explanation-box p {
+            font-size: 13px;
+            color: #374151;
+            margin-bottom: 6px;
+        }
+        .explanation-box .suggestion {
+            color: #059669;
+        }
+        .keyword-tag {
+            display: inline-block;
+            background: #fee2e2;
+            color: #dc2626;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 11px;
+            margin-right: 4px;
+            margin-bottom: 4px;
+        }
+        .filter-bar {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+        .filter-btn {
+            padding: 8px 16px;
+            border: 1px solid #e5e7eb;
+            border-radius: 20px;
+            background: white;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+        }
+        .filter-btn:hover {
+            border-color: #667eea;
+            color: #667eea;
+        }
+        .filter-btn.active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #666;
+        }
+        .empty-state h3 {
+            margin-bottom: 8px;
+        }
+        .segment-list h4 {
+            margin-bottom: 12px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>病历质控偏离报告</h1>
+            <div class="subtitle">生成时间: {{ generated_at }} | 阈值: {{ threshold }}</div>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="label">总病历数</div>
+                <div class="value total">{{ summary.total_records }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="label">高偏离 ({{ threshold }}+)</div>
+                <div class="value high">{{ summary.high_deviation_count }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="label">中偏离 (0.4-{{ threshold }})</div>
+                <div class="value medium">{{ summary.medium_deviation_count }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="label">低偏离 (0-0.4)</div>
+                <div class="value low">{{ summary.low_deviation_count }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="label">平均偏离度</div>
+                <div class="value">{{ "%.2f"|format(summary.avg_deviation_score) }}</div>
+            </div>
+        </div>
+
+        <div class="charts-grid">
+            <div class="chart-card">
+                <h3>病历类型分布</h3>
+                <div id="typeChart" class="chart-container"></div>
+            </div>
+            <div class="chart-card">
+                <h3>严重级别分布</h3>
+                <div id="severityChart" class="chart-container"></div>
+                <div class="severity-legend">
+                    <span><div class="severity-dot high"></div>高偏离</span>
+                    <span><div class="severity-dot medium"></div>中偏离</span>
+                    <span><div class="severity-dot low"></div>低偏离</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="charts-grid">
+            <div class="chart-card" style="grid-column: 1 / -1;">
+                <h3>偏离度分布</h3>
+                <div id="histogramChart" class="chart-container"></div>
+            </div>
+        </div>
+
+        <div class="records-section">
+            <h3>偏离详情（共 {{ records|length }} 条）</h3>
+            <div class="filter-bar">
+                <button class="filter-btn active" data-filter="all">全部</button>
+                <button class="filter-btn" data-filter="high">高偏离</button>
+                <button class="filter-btn" data-filter="medium">中偏离</button>
+                <button class="filter-btn" data-filter="low">低偏离</button>
+            </div>
+            {% if records %}
+            {% for record in records %}
+            <div class="record-item" data-severity="{{ record.severity }}">
+                <div class="record-header" onclick="toggleDetails(this)">
+                    <div class="record-info">
+                        <span class="record-id">{{ record.record_id }}</span>
+                        <span class="record-type">{{ record.record_type }}</span>
+                        {% if record.missing_keywords %}
+                        {% for kw in record.missing_keywords[:3] %}
+                        <span class="keyword-tag">{{ kw }}</span>
+                        {% endfor %}
+                        {% endif %}
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 16px;">
+                        <span class="severity-badge {{ record.severity }}">{{ {"high": "高偏离", "medium": "中偏离", "low": "低偏离"}[record.severity] }}</span>
+                        <span class="score-display">{{ "%.2f"|format(record.deviation_score) }}</span>
+                    </div>
+                </div>
+                <div class="record-details">
+                    <div class="detail-grid">
+                        <div class="detail-item">
+                            <div class="label">向量相似度</div>
+                            <div class="value">{{ "%.4f"|format(record.vector_similarity) }}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="label">关键词匹配</div>
+                            <div class="value">{{ "%.4f"|format(record.keyword_score) }}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="label">关联规则</div>
+                            <div class="value">{{ record.rule_id or "N/A" }}</div>
+                        </div>
+                        {% if record.rule_description %}
+                        <div class="detail-item" style="grid-column: 1 / -1;">
+                            <div class="label">规则描述</div>
+                            <div class="value">{{ record.rule_description }}</div>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    {% if record.deviation_segments %}
+                    <div class="segment-list">
+                        <h4>偏离段落</h4>
+                        {% for seg in record.deviation_segments %}
+                        <div class="segment-item {% if seg.similarity < 0.4 %}high-severity{% endif %}">
+                            <h5>位置: {{ seg.start_pos }}-{{ seg.end_pos }} | 相似度: {{ "%.4f"|format(seg.similarity) }}</h5>
+                            <div class="segment-text real"><strong>真实病历:</strong> {{ seg.real_text[:200] }}{% if seg.real_text|length > 200 %}...{% endif %}</div>
+                            <div class="segment-text template"><strong>模板参考:</strong> {{ seg.template_text[:200] }}{% if seg.template_text|length > 200 %}...{% endif %}</div>
+                            {% if seg.missing_keywords %}
+                            <div style="margin-top: 8px;">
+                                <strong style="font-size: 12px; color: #666;">缺失关键词:</strong>
+                                {% for kw in seg.missing_keywords %}
+                                <span class="keyword-tag">{{ kw }}</span>
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    {% if record.explanations %}
+                    <div class="segment-list">
+                        <h4>改进建议</h4>
+                        {% for exp in record.explanations %}
+                        <div class="explanation-box">
+                            <h5>[{{ exp.deviation_type }}] {% if exp.severity == "high" %}严重{% elif exp.severity == "medium" %}中等{% else %}轻微{% endif %}</h5>
+                            <p><strong>原因:</strong> {{ exp.reason }}</p>
+                            <p class="suggestion"><strong>建议:</strong> {{ exp.suggestion }}</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+            {% else %}
+            <div class="empty-state">
+                <h3>暂无数据</h3>
+                <p>未检测到偏离病历或输入数据为空</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <script>
+        // 初始化图表
+        document.addEventListener('DOMContentLoaded', function() {
+            // 病历类型分布图
+            var typeChart = echarts.init(document.getElementById('typeChart'));
+            typeChart.setOption({
+                tooltip: { trigger: 'item' },
+                series: [{
+                    type: 'pie',
+                    radius: ['40%', '70%'],
+                    avoidLabelOverlap: false,
+                    itemStyle: { borderRadius: 10, borderColor: '#fff', borderWidth: 2 },
+                    label: { show: true, formatter: '{b}: {c} ({d}%)' },
+                    data: {{ type_distribution|tojson }}
+                }]
+            });
+
+            // 严重级别分布图
+            var severityChart = echarts.init(document.getElementById('severityChart'));
+            severityChart.setOption({
+                tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                xAxis: { type: 'category', data: ['高偏离', '中偏离', '低偏离'] },
+                yAxis: { type: 'value' },
+                series: [{
+                    type: 'bar',
+                    data: [
+                        { value: {{ severity_distribution.high }}, itemStyle: { color: '#ef4444' } },
+                        { value: {{ severity_distribution.medium }}, itemStyle: { color: '#f59e0b' } },
+                        { value: {{ severity_distribution.low }}, itemStyle: { color: '#22c55e' } }
+                    ],
+                    barWidth: '50%',
+                    itemStyle: { borderRadius: [4, 4, 0, 0] }
+                }]
+            });
+
+            // 偏离度直方图
+            var histogramChart = echarts.init(document.getElementById('histogramChart'));
+            var histogramData = {{ score_histogram|tojson }};
+            histogramChart.setOption({
+                tooltip: { trigger: 'axis' },
+                xAxis: { type: 'category', data: histogramData.map(function(d) { return d.range; }), name: '偏离度区间' },
+                yAxis: { type: 'value', name: '病历数' },
+                series: [{
+                    type: 'bar',
+                    data: histogramData.map(function(d) { return d.count; }),
+                    itemStyle: {
+                        color: function(params) {
+                            var idx = params.dataIndex;
+                            var ranges = histogramData[idx].range.split('-');
+                            var start = parseFloat(ranges[0]);
+                            if (start >= 0.7) return '#ef4444';
+                            if (start >= 0.4) return '#f59e0b';
+                            return '#22c55e';
+                        },
+                        borderRadius: [4, 4, 0, 0]
+                    },
+                    barWidth: '80%'
+                }]
+            });
+
+            // 窗口调整时重绘图表
+            window.addEventListener('resize', function() {
+                typeChart.resize();
+                severityChart.resize();
+                histogramChart.resize();
+            });
+        });
+
+        // 展开/收起详情
+        function toggleDetails(header) {
+            var details = header.nextElementSibling;
+            details.classList.toggle('active');
+        }
+
+        // 筛选功能
+        document.querySelectorAll('.filter-btn').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                var filter = this.getAttribute('data-filter');
+                document.querySelectorAll('.filter-btn').forEach(function(b) { b.classList.remove('active'); });
+                this.classList.add('active');
+
+                document.querySelectorAll('.record-item').forEach(function(item) {
+                    if (filter === 'all') {
+                        item.style.display = 'block';
+                    } else {
+                        if (item.getAttribute('data-severity') === filter) {
+                            item.style.display = 'block';
+                        } else {
+                            item.style.display = 'none';
+                        }
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>

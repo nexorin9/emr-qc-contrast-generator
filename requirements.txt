@@ -1,0 +1,12 @@
+openai>=1.0
+tiktoken
+pandas
+openpyxl
+jinja2
+pyyaml
+python-dotenv
+scikit-learn
+tqdm
+re2
+diskcache
+aiofiles
